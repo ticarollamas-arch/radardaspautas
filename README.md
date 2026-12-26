@@ -14,6 +14,13 @@ Gemini é para a voz. Nemotron (NVIDIA) é para montar o roteiro do vídeo.
    - `GEMINI_TTS_MODEL` (padrão `gemini-3.1-flash-tts-preview`)
    - `TTS_VOICE` (padrão `Kore`)
    - `NVIDIA_MODEL` (padrão `nvidia/nemotron-3-ultra-550b-a55b`)
+   - `GITHUB_TOKEN` — opcional, mas recomendado: aumenta muito o limite de
+     consultas ao GitHub (Tendências e leitura de repositório passam pelo
+     proxy `/api/github`, com cache). Para criar: GitHub > Settings >
+     Developer settings > Personal access tokens > Fine-grained tokens >
+     Generate new token, acesso somente leitura a repositórios públicos
+     (Public Repositories, read-only), validade longa. Cole o token só na
+     Vercel (Environment Variables), nunca em chat nem no código.
 4. Depois de salvar variáveis novas, faça redeploy para elas valerem.
 
 ## Usar
