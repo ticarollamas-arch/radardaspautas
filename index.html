@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Radar de Pautas · GitHub de Segurança</title>
+<style>
+:root{--bg:#0b0620;--card:#150d33;--line:#33245f;--txt:#f2eeff;--mut:#b7a9e0;--ac:#7c3aed;--ok:#2ee6a6;--bad:#ff6b81}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.45 system-ui,sans-serif}
+main{max-width:1100px;margin:auto;padding:16px;display:grid;gap:16px;grid-template-columns:minmax(0,1fr) 340px}
+@media(max-width:820px){main{grid-template-columns:1fr}}
+h1{font-size:20px;margin:0}h2{font-size:16px;margin:0 0 10px}
+section,fieldset{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:0 0 14px}
+label{display:block;color:var(--mut);font-size:13px;margin:8px 0 3px}
+input,textarea,select,button{font:inherit;color:var(--txt);background:#0a0519;border:1px solid var(--line);border-radius:9px;padding:9px;width:100%}
+textarea{min-height:58px;resize:vertical}textarea.mono{font-family:monospace}
+input[type=color]{height:40px;padding:3px}
+button{background:var(--ac);border:0;cursor:pointer;font-weight:700;margin-top:10px}
+button:disabled{opacity:.4;cursor:not-allowed}
+.row{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
+canvas,video{width:100%;border-radius:14px;background:#000;aspect-ratio:9/16}
+aside{position:sticky;top:12px;align-self:start}
+.ok{color:var(--ok)}.bad{color:var(--bad)}ul{padding-left:18px;margin:6px 0}
+</style>
+</head>
+<body>
+<main>
+<div>
+<section>
+ <h1>Radar de Pautas · GitHub de Segurança</h1>
+ <label>Link do repositório no GitHub</label>
+ <input id="url" placeholder="https://github.com/dono/nome">
+ <button id="load">Ler repositório e README</button>
+ <div id="loadMsg" aria-live="polite"></div>
+ <label>Comandos encontrados no README (copie daqui para as partes 4 e 5)</label>
+ <textarea id="cmds" class="mono" readonly rows="6"></textarea>
+ <label>README (se a leitura automática falhar, cole aqui o texto original)</label>
+ <textarea id="readme" class="mono" rows="3"></textarea>
+</section>
+
+<section>
+ <h2>Dados do card (vêm do GitHub; campo vazio não aparece)</h2>
+ <div class="row">
+  <div><label>Dono/nome</label><input id="full"></div>
+  <div><label>Estrelas</label><input id="stars" inputmode="numeric"></div>
+  <div><label>Forks</label><input id="forks" inputmode="numeric"></div>
+  <div><label>Licença</label><input id="license"></div>
+  <div><label>Contribuidores</label><input id="contributors" inputmode="numeric"></div>
+  <div><label>Issues abertas</label><input id="issues" inputmode="numeric"></div>
+  <div><label>Discussões (se houver)</label><input id="discussions" inputmode="numeric"></div>
+ </div>
+ <label>Descrição do repositório</label><input id="desc">
+ <label>Print do card do GitHub (opcional, substitui o card automático)</label><input type="file" id="shot" accept="image/*">
+</section>
+
+<section>
+ <h2>Visual e perfil</h2>
+ <div class="row">
+  <div><label>Modelo de vídeo</label><select id="model">
+   <option value="classico">Clássico (igual ao Decepticon)</option>
+   <option value="terminal">Terminal grande</option>
+   <option value="manchete">Manchete</option></select></div>
+  <div><label>Paleta</label><select id="palette"></select></div>
+  <div><label>Número da série</label><input id="num" value="4"></div>
+  <div><label>Nome no topo</label><input id="brand" value="CYBERHUNTLAB"></div>
+  <div><label>Nome da série</label><input id="series" value="GITHUB DE SEGURANÇA"></div>
+  <div><label>Perfil no final</label><input id="handle" value="@anacarolinelamas"></div>
+ </div>
+ <div class="row">
+  <div><label>Fundo</label><input type="color" id="c_bg"></div>
+  <div><label>Faixa</label><input type="color" id="c_band"></div>
+  <div><label>Destaque</label><input type="color" id="c_blue"></div>
+  <div><label>Terminal</label><input type="color" id="c_green"></div>
+  <div><label>Rodapé</label><input type="color" id="c_yellow"></div>
+  <div><label>Subtítulo</label><input type="color" id="c_sub"></div>
+ </div>
+</section>
+
+<section>
+ <h2>Roteiro em 6 partes</h2>
+ <label>O que a ferramenta faz (curto, em português)</label><input id="what" placeholder="Agente de IA para red team">
+ <label>Principal diferencial (sem exagero)</label><input id="diff">
+ <label>Requisitos (do README)</label><input id="req" placeholder="Docker e chave de IA">
+ <button id="build">Montar roteiro com esses dados</button>
+ <div id="scenes"></div>
+</section>
+
+<section>
+ <h2>Voz</h2>
+ <p>Voz feminina fixa (Kore, do Gemini). Se preferir não usar API, envie um áudio por parte.</p>
+ <label>Senha do painel</label><input id="pass" type="password">
+ <button id="tts">Gerar a voz das 6 partes</button>
+ <div id="ttsMsg" aria-live="polite"></div>
+</section>
+
+<section>
+ <h2>Legenda</h2>
+ <textarea id="caption" rows="9"></textarea>
+</section>
+
+<section>
+ <h2>Aprovação</h2>
+ <div id="checks" aria-live="polite"></div>
+ <button id="approve">Aprovo o roteiro, as frases e a legenda</button>
+ <button id="gen" disabled>Gerar um vídeo</button>
+ <button id="copy">Copiar legenda</button>
+ <div id="genMsg" aria-live="polite"></div>
+ <p>Nada é postado automaticamente.</p>
+</section>
+</div>
+<aside>
+ <canvas id="cv" width="1080" height="1920"></canvas>
+ <label>Ver outra parte na prévia</label><input type="range" id="scrub" min="0" max="100" value="6">
+ <video id="out" controls hidden></video>
+ <a id="dl" hidden>⬇️ Baixar vídeo</a>
+</aside>
+</main>
+<script src="mp4-muxer.js"></script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const cv=$("cv"),X=cv.getContext("2d");
+const PAL={
+ "Roxo CyberHunt":["#0d0526","#581cb4","#38a3ff","#22d3a6","#ffd166","#cdbdff"],
+ "Matrix verde":["#02120a","#0f6b3a","#4de1ff","#39ff88","#e6ff5c","#b9f5cf"],
+ "Azul elétrico":["#040b24","#1746d1","#35d0ff","#2ee6a6","#ffd23f","#bcd3ff"],
+ "Red team":["#170409","#a3122f","#ff8a5c","#4ade80","#ffc94d","#ffc9d2"]};
+const KEYS=["c_bg","c_band","c_blue","c_green","c_yellow","c_sub"];
+const NAMES=["1 · Gancho","2 · Repositório, estrelas e licença","3 · Diferencial","4 · Instalação e requisitos","5 · Comandos básicos e aviso","6 · Final"];
+const F=["title","sub","term","say","screen"];
+const LBL=["Título grande","Subtítulo","Terminal","Narração","Frase na tela (tem que estar dentro da narração)"];
+const WARN="Usa só no seu ambiente ou com permissão";
+let approved=false,cardImg=null,shotImg=null,audio=Array(6).fill(null),busy=false;
+
+Object.keys(PAL).forEach(n=>$("palette").add(new Option(n,n)));
+function setPalette(){PAL[$("palette").value].forEach((c,i)=>$(KEYS[i]).value=c)}
+setPalette();
+
+NAMES.forEach((n,i)=>{
+ const f=document.createElement("fieldset");f.innerHTML=`<legend>${n}</legend>`;
+ F.forEach((k,j)=>{f.insertAdjacentHTML("beforeend",`<label>${LBL[j]}</label><${k==="term"||k==="say"?"textarea":"input"} id="s${i}_${k}" ${k==="term"?'class="mono"':""}></${k==="term"||k==="say"?"textarea":"input"}>`)});
+ f.insertAdjacentHTML("beforeend",`<label>Áudio próprio desta parte (opcional)</label><input type="file" accept="audio/*" id="s${i}_file">`);
+ $("scenes").append(f);
+});
+const scene=i=>Object.fromEntries(F.map(k=>[k,$(`s${i}_${k}`).value.trim()]));
+
+/* ---------- GitHub ---------- */
+function commandsFrom(md){
+ const out=[];let inside=false;
+ for(const l of md.split("\n")){
+  if(/^\s*```/.test(l)){inside=!inside;continue}
+  if(inside&&l.trim()&&!l.trim().startsWith("#"))out.push(clean(l));
+ }
+ return [...new Set(out)];
+}
+function clean(l){return l.trim().replace(/^\$\s+/,"").replace(/\s+#.*$/,"").trim()}
+async function gh(path,accept){
+ const r=await fetch("https://api.github.com/"+path,{headers:{Accept:accept||"application/vnd.github+json"}});
+ if(!r.ok)throw new Error(r.status===403?"o GitHub limitou as consultas; tente de novo mais tarde":"o GitHub respondeu "+r.status);
+ return r;
+}
+$("load").onclick=async()=>{
+ const m=$("url").value.match(/github\.com\/([\w.-]+)\/([\w.-]+?)(?:\.git)?(?:[\/?#]|$)/);
+ if(!m){$("loadMsg").innerHTML='<p class="bad">Link inválido.</p>';return}
+ const full=m[1]+"/"+m[2];$("loadMsg").textContent="Lendo…";
+ // limpa o repositório anterior para nada ficar misturado
+ ["full","stars","forks","license","desc","contributors","issues","discussions","readme","cmds","what","diff","req","caption"].forEach(id=>$(id).value="");
+ cardImg=shotImg=null;$("shot").value="";audio.fill(null);
+ NAMES.forEach((_,i)=>{F.forEach(k=>$(`s${i}_${k}`).value="");$(`s${i}_file`).value=""});
+ changed();
+ try{
+  const d=await (await gh("repos/"+full)).json();
+  $("full").value=d.full_name;$("stars").value=d.stargazers_count;$("forks").value=d.forks_count;
+  $("license").value=d.license&&d.license.spdx_id!=="NOASSERTION"?d.license.spdx_id:"";$("desc").value=d.description||"";
+  $("readme").value=await (await gh(`repos/${full}/readme`,"application/vnd.github.raw+json")).text();
+  $("cmds").value=commandsFrom($("readme").value).join("\n");
+  try{
+   const r=await gh(`repos/${full}/contributors?per_page=1`);
+   const last=(r.headers.get("link")||"").match(/[?&]page=(\d+)>; rel="last"/);
+   $("contributors").value=last?last[1]:(await r.json()).length;
+   const q=await (await gh(`search/issues?per_page=1&q=repo:${full}+type:issue+state:open`)).json();
+   $("issues").value=q.total_count;
+  }catch(e){}
+  const img=new Image();img.onload=()=>{cardImg=img;draw()};img.src="/api/card?repo="+encodeURIComponent(d.full_name);
+  $("loadMsg").innerHTML='<p class="ok">Lido. Confira os dados e os comandos.</p>';
+ }catch(e){$("loadMsg").innerHTML=`<p class="bad">Não consegui ler: ${e.message}.</p>`}
+ changed();
+};
+$("readme").onchange=()=>{$("cmds").value=commandsFrom($("readme").value).join("\n")};
+
+/* ---------- roteiro e legenda ---------- */
+const short=n=>{n=+n;return n>=1000?(n/1000).toFixed(1).replace(".0","").replace(".",",")+" mil":String(n)};
+const starsSay=n=>{n=+n;return n>=1000?`Mais de ${Math.floor(n/1000)} mil estrelas`:`${n} estrelas`};
+$("build").onclick=()=>{
+ const full=$("full").value.trim(),name=full.split("/")[1]||"",what=$("what").value.trim(),diff=$("diff").value.trim(),req=$("req").value.trim();
+ if(!full||!what||!diff||!req){alert("Preencha o repositório, o que faz, o diferencial e os requisitos.");return}
+ const cmds=$("cmds").value.split("\n");
+ const inst=cmds.find(c=>/^(curl|wget|git clone|pip3? install|pipx|npm (i|install)|go install|docker|brew|cargo install|apt)/.test(c))||"";
+ const use=cmds.filter(c=>c!==inst&&c.toLowerCase().startsWith(name.toLowerCase())).slice(0,3).join("\n");
+ const lic=$("license").value.trim(),st=$("stars").value.trim();
+ const s2=st?`${starsSay(st)} no GitHub`:"Repositório público no GitHub";
+ const h=$("handle").value.trim();
+ const data=[
+  [name.toUpperCase(),what,full,`${name}: ${what}.`,`${name}: ${what}`],
+  ["O REPOSITÓRIO",s2,`Repositório:\n${full}\n${lic?"Licença "+lic:"Sem licença declarada"}`,`${s2}. ${lic?"Licença "+lic:"Sem licença declarada"}.`,s2],
+  ["O DIFERENCIAL",diff,diff,`O diferencial: ${diff}.`,diff],
+  ["INSTALAÇÃO","Precisa de "+req,inst,`Instala com o comando do README. Precisa de ${req}.`,"Precisa de "+req],
+  ["COMANDOS BÁSICOS",WARN,use,`Esses são os comandos básicos. ${WARN}.`,WARN],
+  ["SALVA E SEGUE","Link do repositório na descrição",`${h}\n${$("brand").value}`,`Salva e segue ${h}, link do repositório na descrição.`,"Link do repositório na descrição"]];
+ data.forEach((r,i)=>F.forEach((k,j)=>$(`s${i}_${k}`).value=r[j]));
+ audio.fill(null);
+ $("caption").value=`${name}: ${what}.\n\n🔗 https://github.com/${full}\n\nInstalação:\n${inst}\n\nComandos básicos:\n${use}\n\n⚠️ ${WARN}.\n\n#cybersecurity #segurancadainformacao #github #opensource #redteam #hackingetico #cyberhuntlab`;
+ changed();
+};
+
+/* ---------- checagens ---------- */
+const norm=s=>s.toLowerCase().replace(/[.,!?:;"“”]/g,"").replace(/\s+/g," ").trim();
+function problems(){
+ const p=[],readme=$("readme").value,lines=new Set(readme.split("\n").map(clean));
+ const full=$("full").value.trim(),st=+$("stars").value;
+ if(!full)p.push("Falta o repositório.");
+ if(!readme.trim())p.push("Falta o README.");
+ NAMES.forEach((n,i)=>{
+  const s=scene(i),part="Parte "+(i+1);
+  if(F.some(k=>!s[k]))p.push(part+": há campo vazio.");
+  if(s.screen&&!norm(s.say).includes(norm(s.screen)))p.push(part+": a frase na tela não está dentro da narração.");
+  if(s.screen.length>55)p.push(part+": frase na tela longa demais (máx. 55).");
+  if(i===3||i===4)s.term.split("\n").map(clean).filter(Boolean).forEach(c=>{if(!lines.has(c))p.push(`${part}: comando que não está no README: ${c}`)});
+  const all=Object.values(s).join(" ");
+  if(/\brepo\b/i.test(all.replace(/https?:\S+/g,"")))p.push(part+': escreva "repositório", não "repo".');
+  for(const m of all.matchAll(/(\d+(?:[.,]\d+)?)\s*(mil\s+)?estrelas/gi)){
+   const v=parseFloat(m[1].replace(",","."))*(m[2]?1000:1);
+   if(!st||v>st||v<st*0.9)p.push(part+": número de estrelas não bate com o do card.");
+  }
+ });
+ if(!norm(scene(4).say).includes(norm(WARN)))p.push("Parte 5: falta o aviso de uso autorizado.");
+ const c=$("caption").value;
+ if(!c.includes("github.com/"+full))p.push("Legenda: falta o link do repositório.");
+ if(!/permiss/i.test(c))p.push("Legenda: falta o aviso de uso autorizado.");
+ if(!c.includes("#"))p.push("Legenda: faltam hashtags.");
+ return p;
+}
+function refresh(){
+ const p=problems();
+ $("checks").innerHTML=p.length?"<ul class='bad'></ul>":"<p class='ok'>Checagens automáticas OK. Leia tudo antes de aprovar: título, diferencial e requisitos são conferidos por você.</p>";
+ p.forEach(t=>{const li=document.createElement("li");li.textContent=t;$("checks").firstChild.append(li)});
+ $("approve").disabled=!!p.length||busy;$("gen").disabled=!approved||busy;
+ $("approve").textContent=approved?"✅ Aprovado":"Aprovo o roteiro, as frases e a legenda";
+}
+function changed(){approved=false;refresh();draw()}
+document.addEventListener("input",e=>{
+ if(e.target.id==="scrub"){draw();return}
+ if(e.target.id==="pass")return;
+ const m=e.target.id.match(/^s(\d)_say$/);if(m)audio[+m[1]]=null;
+ if(e.target.id==="palette")setPalette();
+ changed();
+});
+$("approve").onclick=()=>{approved=true;refresh()};
+$("copy").onclick=()=>navigator.clipboard.writeText($("caption").value);
+$("shot").onchange=e=>{const f=e.target.files[0];shotImg=null;if(!f){draw();return}const i=new Image();i.onload=()=>{shotImg=i;changed()};i.src=URL.createObjectURL(f)};
+
+/* ---------- voz ---------- */
+const AC=()=>new (window.AudioContext||window.webkitAudioContext)({sampleRate:48000});
+NAMES.forEach((_,i)=>$(`s${i}_file`).onchange=async e=>{
+ const f=e.target.files[0];audio[i]=null;
+ if(f){const c=AC();try{audio[i]=await c.decodeAudioData(await f.arrayBuffer())}catch(x){alert("Não consegui ler esse áudio.")}c.close()}
+ changed();
+});
+$("tts").onclick=async()=>{
+ $("tts").disabled=true;const c=AC();
+ try{
+  for(let i=0;i<6;i++){
+   if(audio[i])continue;
+   const text=scene(i).say.replace(/@/g,"arroba ");
+   if(!text)throw new Error("Parte "+(i+1)+" sem narração.");
+   $("ttsMsg").textContent=`Gerando voz ${i+1}/6…`;
+   const r=await fetch("/api/tts",{method:"POST",headers:{"Content-Type":"application/json","x-panel-password":$("pass").value},body:JSON.stringify({text})});
+   if(!r.ok)throw new Error((await r.json().catch(()=>({}))).error||"erro "+r.status);
+   const pcm=new Int16Array(await r.arrayBuffer()),rate=+r.headers.get("x-sample-rate")||24000;
+   const b=c.createBuffer(1,pcm.length,rate),d=b.getChannelData(0);
+   for(let j=0;j<pcm.length;j++)d[j]=pcm[j]/32768;
+   audio[i]=b;
+  }
+  $("ttsMsg").innerHTML='<p class="ok">Voz pronta.</p>';
+ }catch(e){$("ttsMsg").innerHTML="";const p=document.createElement("p");p.className="bad";p.textContent=e.message+" As partes já geradas ficaram guardadas.";$("ttsMsg").append(p)}
+ c.close();$("tts").disabled=false;draw();
+};
+
+/* ---------- desenho ---------- */
+function timing(){
+ let d;
+ if(audio.every(Boolean)){
+  const sum=audio.reduce((a,b)=>a+b.duration,0),pad=Math.min(2.5,Math.max(.3,(50-sum)/6));
+  d=audio.map(b=>b.duration+pad);
+ }else{
+  const w=NAMES.map((_,i)=>8+scene(i).say.split(/\s+/).filter(Boolean).length),t=w.reduce((a,b)=>a+b);
+  d=w.map(x=>x/t*50);
+ }
+ let acc=0;return{list:d.map(x=>{const r={start:acc,dur:x};acc+=x;return r}),total:acc};
+}
+function box(x,y,w,h,r,fill,stroke){X.beginPath();X.roundRect(x,y,w,h,r);if(fill){X.fillStyle=fill;X.fill()}if(stroke){X.strokeStyle=stroke;X.lineWidth=4;X.stroke()}}
+function wrap(text,max){
+ const out=[];
+ for(const par of text.split("\n")){
+  let l="";
+  for(let w of par.split(" ")){
+   const t=l?l+" "+w:w;
+   if(X.measureText(t).width<=max){l=t;continue}
+   if(l)out.push(l);
+   while(X.measureText(w).width>max){let k=w.length;while(k>1&&X.measureText(w.slice(0,k)).width>max)k--;out.push(w.slice(0,k));w=w.slice(k)}
+   l=w;
+  }
+  out.push(l);
+ }
+ return out;
+}
+// encolhe a fonte até caber na área
+function fit(text,font,size,w,h,lh){
+ let lines;
+ for(;size>16;size-=2){X.font=font.replace("#",size);lines=wrap(text,w);if(lines.length*size*lh<=h)break}
+ return{lines,size};
+}
+function centered(text,font,size,y,h,color){
+ const f=fit(text,font,size,960,h,1.2);X.fillStyle=color;X.textAlign="center";X.textBaseline="top";
+ f.lines.forEach((l,i)=>X.fillText(l,540,y+i*f.size*1.2));
+}
+const SANS='700 #px system-ui,"Segoe UI",Roboto,"DejaVu Sans",sans-serif',MONO='700 #px ui-monospace,"Roboto Mono","DejaVu Sans Mono",monospace';
+function drawCard(x,y,w,h,zoom){
+ X.save();box(x,y,w,h,22);X.clip();X.fillStyle="#fff";X.fillRect(x,y,w,h);
+ const img=shotImg||cardImg;
+ if(img){
+  const k=Math.min(w/img.width,h/img.height)*zoom;
+  X.drawImage(img,x+(w-img.width*k)/2,y+(h-img.height*k)/2,img.width*k,img.height*k);
+ }else{
+  X.translate(x+w/2,y+h/2);X.scale(zoom*w/960,zoom*w/960);X.translate(-480,-240);
+  const [owner,name=""]=$("full").value.split("/");
+  X.textAlign="left";X.textBaseline="alphabetic";X.fillStyle="#1f2328";
+  X.font=SANS.replace("700","400").replace("#",60);X.fillText((owner||"dono")+"/",54,100,840);
+  X.font=SANS.replace("#",64);X.fillText(name,54,172,840);
+  X.fillStyle="#59636e";const f=fit($("desc").value,SANS.replace("700","400"),30,850,110,1.25);
+  f.lines.forEach((l,i)=>X.fillText(l,54,235+i*f.size*1.25));
+  const stats=[["contributors","Contribuidores"],["issues","Issues"],["discussions","Discussões"],["stars","★ Estrelas"],["forks","Forks"]].filter(s=>$(s[0]).value.trim());
+  stats.forEach(([id,l],i)=>{const sx=54+i*175;X.fillStyle="#1f2328";X.font=SANS.replace("#",36);X.fillText(short($(id).value),sx,400);X.fillStyle="#59636e";X.font=SANS.replace("700","400").replace("#",23);X.fillText(l,sx,434,165)});
+  X.fillStyle=$("c_blue").value;X.fillRect(0,464,700,16);X.fillStyle=$("c_band").value;X.fillRect(700,464,260,16);
+ }
+ X.restore();box(x,y,w,h,22,null,$("c_band").value);
+}
+const LAYOUT={
+ classico:{card:[60,240,960,480],title:[760,210],sub:[985,200],term:[60,1215,960,390],foot:1650,order:"card"},
+ terminal:{card:[210,225,660,330],title:[590,190],sub:[790,110],term:[50,925,980,700],foot:1660,order:"card"},
+ manchete:{card:[60,700,960,480],title:[250,280],sub:[545,130],term:[60,1220,960,390],foot:1650,order:"title"}};
+function frame(t,T){
+ T=T||timing();
+ let i=T.list.findIndex(s=>t<s.start+s.dur);if(i<0)i=5;
+ const s=scene(i),seg=T.list[i],lt=t-seg.start,p=lt/seg.dur,L=LAYOUT[$("model").value];
+ const C=Object.fromEntries(KEYS.map(k=>[k,$(k).value]));
+ // fundo em movimento
+ X.fillStyle=C.c_bg;X.fillRect(0,0,1080,1920);
+ const g=X.createRadialGradient(540+260*Math.sin(t/6),1300+200*Math.cos(t/7),50,540,1100,1200);
+ g.addColorStop(0,C.c_band+"55");g.addColorStop(1,"#00000000");X.fillStyle=g;X.fillRect(0,0,1080,1920);
+ X.strokeStyle=C.c_blue+"14";X.lineWidth=2;
+ for(let y=(t*18)%90;y<1920;y+=90){X.beginPath();X.moveTo(0,y);X.lineTo(1080,y);X.stroke()}
+ // faixa do topo
+ box(60,70,960,120,30,C.c_band);
+ X.textBaseline="middle";X.textAlign="center";X.fillStyle="#fff";
+ const head=`${$("brand").value} • ${$("series").value} #${$("num").value}`;
+ const hf=fit(head,SANS,42,910,55,1.1);X.font=SANS.replace("#",hf.size);X.fillText(head,540,132);
+ drawCard(...L.card,1+.06*p);
+ const enter=Math.min(1,lt/.35);X.save();X.globalAlpha=.25+.75*enter;X.translate(0,(1-enter)*30);
+ centered(s.title.toUpperCase(),SANS,78,L.title[0],L.title[1],"#fff");
+ centered(s.sub,SANS.replace("700","400"),46,L.sub[0],L.sub[1],C.c_sub);
+ X.restore();
+ // terminal com digitação
+ const [tx,ty,tw,th]=L.term;box(tx,ty,tw,th,26,"#03040a",C.c_green);
+ X.textAlign="left";X.textBaseline="top";X.fillStyle=C.c_green;X.font=MONO.replace("#",38);X.fillText("$ terminal",tx+38,ty+34);
+ const f=fit(s.term,MONO,$("model").value==="terminal"?46:38,tw-76,th-135,1.4);X.font=MONO.replace("#",f.size);
+ const chars=f.lines.join("").length;let left=Math.floor(chars*Math.min(1,p/.6)),row=0;
+ while(row<f.lines.length-1&&left>f.lines[row].length){left-=f.lines[row].length;row++}
+ const lh=f.size*1.4,y0=ty+110;
+ X.fillStyle=C.c_blue+"33";X.fillRect(tx+18,y0+row*lh-8,tw-36,lh);
+ X.fillStyle="#fff";
+ for(let r=0;r<=row&&r<f.lines.length;r++){
+  const str=r<row?f.lines[r]:f.lines[r].slice(0,left);X.fillText(str,tx+38,y0+r*lh);
+  if(r===row&&Math.floor(t*2)%2===0){X.fillStyle=C.c_green;X.fillRect(tx+40+X.measureText(str).width,y0+r*lh,f.size*.55,f.size);X.fillStyle="#fff"}
+ }
+ // rodapé
+ box(60,L.foot,960,160,28,"#00000066",C.c_yellow);
+ const ff=fit(s.screen,SANS,46,900,130,1.2);X.fillStyle=C.c_yellow;X.textAlign="center";X.textBaseline="middle";
+ ff.lines.forEach((l,n)=>X.fillText(l,540,L.foot+82+(n-(ff.lines.length-1)/2)*ff.size*1.2));
+ X.fillStyle=C.c_blue;X.fillRect(0,1910,1080*t/T.total,10);
+}
+function draw(){if(busy)return;const T=timing();frame(T.total*$("scrub").value/100,T)}
+
+/* ---------- vídeo ---------- */
+async function pick(Enc,list){for(const c of list){try{if((await Enc.isConfigSupported(c.cfg)).supported)return c}catch(e){}}return null}
+async function render(){
+ if(!("VideoEncoder" in window))throw new Error("Este navegador não grava MP4. Use o Chrome atualizado.");
+ const T=timing(),fps=30,voiced=audio.every(Boolean);
+ const v=await pick(VideoEncoder,[["avc","avc1.640028"],["avc","avc1.4d0028"],["vp9","vp09.00.40.08"]].map(([mux,codec])=>({mux,cfg:{codec,width:1080,height:1920,bitrate:5e6,framerate:fps}})));
+ if(!v)throw new Error("Sem codificador de vídeo neste navegador.");
+ let a=null,mix=null;
+ if(voiced){
+  a=await pick(AudioEncoder,[["aac","mp4a.40.2"],["opus","opus"]].map(([mux,codec])=>({mux,cfg:{codec,sampleRate:48000,numberOfChannels:1,bitrate:128000}})));
+  if(!a)throw new Error("Sem codificador de áudio neste navegador.");
+  const off=new OfflineAudioContext(1,Math.ceil(T.total*48000),48000);
+  audio.forEach((b,i)=>{const n=off.createBufferSource();n.buffer=b;n.connect(off.destination);n.start(T.list[i].start+.15)});
+  mix=await off.startRendering();
+ }
+ const target=new Mp4Muxer.ArrayBufferTarget();
+ const mux=new Mp4Muxer.Muxer({target,fastStart:"in-memory",video:{codec:v.mux,width:1080,height:1920},...(a&&{audio:{codec:a.mux,sampleRate:48000,numberOfChannels:1}})});
+ let fail=null;
+ const ve=new VideoEncoder({output:(c,m)=>mux.addVideoChunk(c,m),error:e=>fail=e});ve.configure(v.cfg);
+ const total=Math.round(T.total*fps);
+ for(let n=0;n<total;n++){
+  if(fail)throw fail;
+  frame(n/fps,T);
+  const vf=new VideoFrame(cv,{timestamp:Math.round(n*1e6/fps),duration:Math.round(1e6/fps)});
+  ve.encode(vf,{keyFrame:n%60===0});vf.close();
+  while(ve.encodeQueueSize>8&&!fail)await new Promise(r=>setTimeout(r,5));
+  if(n%30===0){$("genMsg").textContent=`Gerando… ${Math.round(n/total*100)}%`;await new Promise(r=>setTimeout(r))}
+ }
+ await ve.flush();ve.close();
+ if(a){
+  const ae=new AudioEncoder({output:(c,m)=>mux.addAudioChunk(c,m),error:e=>fail=e});ae.configure(a.cfg);
+  const d=mix.getChannelData(0);
+  for(let o=0;o<d.length;o+=4800){
+   const part=d.slice(o,o+4800);
+   const ad=new AudioData({format:"f32-planar",sampleRate:48000,numberOfFrames:part.length,numberOfChannels:1,timestamp:Math.round(o/48000*1e6),data:part});
+   ae.encode(ad);ad.close();
+  }
+  await ae.flush();ae.close();
+ }
+ if(fail)throw fail;
+ mux.finalize();
+ const notes=[`${T.total.toFixed(1)} s`];
+ if(!voiced)notes.push("PRÉVIA SEM VOZ (não poste)");
+ else if(T.total<48||T.total>52)notes.push("fora de 48–52 s: ajuste o tamanho das narrações");
+ if(v.mux!=="avc"||(a&&a.mux!=="aac"))notes.push("formato pode não ser aceito pelo Instagram: gere no Chrome do Android");
+ return{blob:new Blob([target.buffer],{type:"video/mp4"}),notes:notes.join(" · ")};
+}
+$("gen").onclick=async()=>{
+ if(!approved||busy)return;
+ busy=true;document.querySelectorAll("input,textarea,select,button").forEach(e=>e.disabled=true);
+ try{
+  const{blob,notes}=await render(),u=URL.createObjectURL(blob);
+  $("out").src=u;$("out").hidden=false;$("dl").href=u;$("dl").download=`github-seguranca-${$("num").value}.mp4`;$("dl").hidden=false;
+  $("genMsg").textContent="Pronto: "+notes;
+ }catch(e){$("genMsg").textContent="Falhou: "+e.message}
+ busy=false;document.querySelectorAll("input,textarea,select,button").forEach(e=>e.disabled=false);refresh();
+};
+refresh();draw();
+</script>
+</body>
+</html>
