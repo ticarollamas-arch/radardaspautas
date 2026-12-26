@@ -21,6 +21,10 @@ button:disabled{opacity:.4;cursor:not-allowed}
 .row{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
 canvas,video{width:100%;border-radius:14px;background:#000;aspect-ratio:9/16}
 aside{position:sticky;top:12px;align-self:start}
+.preset{margin-top:0;padding:14px 8px;border:1px solid #ffffff55;text-shadow:0 1px 4px #000;font-size:13px}
+.trend{display:block;text-align:left;background:#0a0519;font-weight:400;margin-top:8px}
+.trend b{color:#fff}.trend small{color:var(--mut);display:block;margin-top:2px}
+.vid{display:inline-block;margin:8px 8px 0 0;padding:8px 12px;border:1px solid var(--line);border-radius:999px;color:var(--txt);text-decoration:none;background:#0a0519;font-size:13px}
 .ok{color:var(--ok)}.bad{color:var(--bad)}ul{padding-left:18px;margin:6px 0}
 </style>
 </head>
@@ -29,6 +33,19 @@ aside{position:sticky;top:12px;align-self:start}
 <div>
 <section>
  <h1>Radar de Pautas · GitHub de Segurança</h1>
+ <h2 style="margin-top:14px">Tendências — IA em alta</h2>
+ <div class="row">
+  <div><label>Filtro</label><select id="trendQ">
+   <option value="ia">IA</option>
+   <option value="seg">Segurança / Red Team</option>
+   <option value="agentes">Agentes</option>
+  </select></div>
+  <div><label>&nbsp;</label><button id="trendBtn" style="margin-top:0">Buscar IA em alta</button></div>
+ </div>
+ <div id="trendMsg" aria-live="polite"></div>
+ <div id="trendList"></div>
+ <label>Vídeos em alta (buscas prontas, abrem em nova aba)</label>
+ <div id="vidLinks"></div>
  <label>Link do repositório no GitHub</label>
  <input id="url" placeholder="https://github.com/dono/nome">
  <button id="load">Ler repositório e README</button>
@@ -67,6 +84,8 @@ aside{position:sticky;top:12px;align-self:start}
   <div><label>Nome da série</label><input id="series" value="GITHUB DE SEGURANÇA"></div>
   <div><label>Perfil no final</label><input id="handle" value="@anacarolinelamas"></div>
  </div>
+ <label>Cores em gradiente (toque para aplicar no vídeo)</label>
+ <div class="row" id="presets"></div>
  <div class="row">
   <div><label>Fundo</label><input type="color" id="c_bg"></div>
   <div><label>Faixa</label><input type="color" id="c_band"></div>
@@ -82,14 +101,18 @@ aside{position:sticky;top:12px;align-self:start}
  <label>O que a ferramenta faz (curto, em português)</label><input id="what" placeholder="Agente de IA para red team">
  <label>Principal diferencial (sem exagero)</label><input id="diff">
  <label>Requisitos (do README)</label><input id="req" placeholder="Docker e chave de IA">
- <button id="build">Montar roteiro com esses dados</button>
+ <label>Senha do painel (a mesma da voz)</label><input id="pass" type="password">
+ <div class="row">
+  <button id="build">Montar roteiro com esses dados</button>
+  <button id="buildAI">Montar roteiro com Nemotron</button>
+ </div>
+ <div id="scriptMsg" aria-live="polite"></div>
  <div id="scenes"></div>
 </section>
 
 <section>
  <h2>Voz</h2>
- <p>Voz feminina fixa (Kore, do Gemini). Se preferir não usar API, envie um áudio por parte.</p>
- <label>Senha do painel</label><input id="pass" type="password">
+ <p>Voz feminina fixa (Kore, do Gemini), com a mesma senha do painel acima. Se preferir não usar API, envie um áudio por parte.</p>
  <button id="tts">Gerar a voz das 6 partes</button>
  <div id="ttsMsg" aria-live="polite"></div>
 </section>
@@ -105,6 +128,13 @@ aside{position:sticky;top:12px;align-self:start}
  <button id="approve">Aprovo o roteiro, as frases e a legenda</button>
  <button id="gen" disabled>Gerar um vídeo</button>
  <button id="copy">Copiar legenda</button>
+ <div class="row">
+  <button id="pubIg" disabled>Publicar no Instagram</button>
+  <button id="pubYt" disabled>Publicar no YouTube</button>
+  <button id="pubTt" disabled>Publicar no TikTok</button>
+ </div>
+ <div id="pubMsg" aria-live="polite"></div>
+ <p>Publicar copia a legenda, baixa o vídeo e abre a página oficial da plataforma; você confirma o post lá. Nada é postado sozinho e nenhuma senha fica guardada.</p>
  <div id="genMsg" aria-live="polite"></div>
  <p>Nada é postado automaticamente.</p>
 </section>
@@ -122,19 +152,45 @@ aside{position:sticky;top:12px;align-self:start}
 const $=id=>document.getElementById(id);
 const cv=$("cv"),X=cv.getContext("2d");
 const PAL={
- "Roxo CyberHunt":["#0d0526","#581cb4","#38a3ff","#22d3a6","#ffd166","#cdbdff"],
- "Matrix verde":["#02120a","#0f6b3a","#4de1ff","#39ff88","#e6ff5c","#b9f5cf"],
- "Azul elétrico":["#040b24","#1746d1","#35d0ff","#2ee6a6","#ffd23f","#bcd3ff"],
- "Red team":["#170409","#a3122f","#ff8a5c","#4ade80","#ffc94d","#ffc9d2"]};
+ "Instagram":{c:["#200a33","#d62976","#962fbf","#2ee6a6","#feda75","#ffd6ec"],g:["#4f5bd5","#962fbf","#d62976","#fa7e1e","#feda75"]},
+ "Red Team":{c:["#170409","#c1122f","#ff5c39","#4ade80","#ffc94d","#ffc9d2"],g:["#2b0208","#7f0d1d","#e01e37","#ff7a45"]},
+ "Cyber Roxo":{c:["#0d0526","#581cb4","#38a3ff","#22d3a6","#ffd166","#cdbdff"],g:["#0d0526","#581cb4","#38a3ff"]},
+ "Azul Neon":{c:["#020617","#0369a1","#22d3ee","#34d399","#fde68a","#bae6fd"],g:["#020617","#0c4a6e","#0284c7","#22d3ee"]},
+ "Verde Matrix":{c:["#02120a","#0f6b3a","#4de1ff","#39ff88","#e6ff5c","#b9f5cf"],g:["#02120a","#0f6b3a","#39ff88"]},
+ "Dourado":{c:["#1a1202","#b45309","#f59e0b","#a3e635","#fde68a","#fde68a"],g:["#1a1202","#92400e","#f59e0b","#fde68a"]},
+ "Pôr do Sol":{c:["#1d0b2e","#9d2c5f","#ff7e5f","#7ef0c1","#ffe29a","#ffd1dc"],g:["#2a0a4a","#7b2d8b","#d64570","#ff7e5f","#feb47b"]},
+ "Oceano":{c:["#02181f","#0e5a6d","#2ec4b6","#7bf1d3","#ffe8a3","#c8f4f0"],g:["#02181f","#0b4f5c","#128091","#2ec4b6"]},
+ "Violeta & Rosa":{c:["#1a0b2e","#7c3aed","#ec4899","#6ee7b7","#fde68a","#f5d0fe"],g:["#1a0b2e","#5b21b6","#a855f7","#ec4899"]},
+ "Menta & Grafite":{c:["#151a1e","#14532d","#2dd4bf","#a7f3d0","#fde68a","#d1fae5"],g:["#111827","#134e4a","#0f766e","#2dd4bf"]},
+ "Coral & Vinho":{c:["#20060f","#7f1d3a","#ff6b5e","#8ce8c3","#ffd9a0","#ffd6d1"],g:["#2b0714","#6d1230","#b8324f","#ff6b5e"]},
+ "Lavanda & Azul":{c:["#141233","#5b5bd6","#8ab6ff","#7ef0c1","#ffe9a8","#e0e7ff"],g:["#141233","#3b3b98","#6d6ae0","#a5b4fc"]},
+ "Esmeralda & Ouro":{c:["#04150e","#065f46","#10b981","#a7f3d0","#f6d365","#fef3c7"],g:["#04150e","#064e3b","#059669","#d4af37"]}};
 const KEYS=["c_bg","c_band","c_blue","c_green","c_yellow","c_sub"];
 const NAMES=["1 · Gancho","2 · Repositório, estrelas e licença","3 · Diferencial","4 · Instalação e requisitos","5 · Comandos básicos e aviso","6 · Final"];
 const F=["title","sub","term","say","screen"];
 const LBL=["Título grande","Subtítulo","Terminal","Narração","Frase na tela (tem que estar dentro da narração)"];
 const WARN="Usa só no seu ambiente ou com permissão";
-let approved=false,cardImg=null,shotImg=null,audio=Array(6).fill(null),busy=false;
+let approved=false,cardImg=null,shotImg=null,audio=Array(6).fill(null),busy=false,lastBlob=null,lastName="";
 
 Object.keys(PAL).forEach(n=>$("palette").add(new Option(n,n)));
-function setPalette(){PAL[$("palette").value].forEach((c,i)=>$(KEYS[i]).value=c)}
+$("palette").value="Cyber Roxo";
+function setPalette(){PAL[$("palette").value].c.forEach((c,i)=>$(KEYS[i]).value=c)}
+function gradStops(){
+ const p=PAL[$("palette").value];
+ const cur=KEYS.map(k=>$(k).value.toLowerCase());
+ return p&&p.c.every((c,i)=>c.toLowerCase()===cur[i])?p.g:[cur[0],cur[1],cur[2]];
+}
+function linGrad(x0,y0,x1,y1){
+ const g=X.createLinearGradient(x0,y0,x1,y1),st=gradStops();
+ st.forEach((c,i)=>g.addColorStop(st.length===1?0:i/(st.length-1),c));
+ return g;
+}
+Object.keys(PAL).forEach(n=>{
+ const b=document.createElement("button");b.type="button";b.className="preset";b.textContent=n;
+ b.style.background="linear-gradient(120deg,"+PAL[n].g.join(",")+")";
+ b.onclick=()=>{$("palette").value=n;setPalette();changed()};
+ $("presets").append(b);
+});
 setPalette();
 
 NAMES.forEach((n,i)=>{
@@ -160,6 +216,44 @@ async function gh(path,accept){
  if(!r.ok)throw new Error(r.status===403?"o GitHub limitou as consultas; tente de novo mais tarde":"o GitHub respondeu "+r.status);
  return r;
 }
+/* ---------- tendências: IA em alta + vídeos ---------- */
+const TREND_Q={
+ ia:'topic:llm stars:>100',
+ seg:'topic:red-team stars:>50',
+ agentes:'topic:ai-agent stars:>100'};
+$("trendBtn").onclick=async()=>{
+ const since=new Date(Date.now()-90*864e5).toISOString().slice(0,10);
+ const q=TREND_Q[$("trendQ").value]+" pushed:>"+since;
+ $("trendBtn").disabled=true;$("trendMsg").textContent="Buscando tendências no GitHub…";$("trendList").innerHTML="";
+ try{
+  const d=await (await gh("search/repositories?sort=stars&order=desc&per_page=10&q="+encodeURIComponent(q))).json();
+  const items=(d.items||[]).slice().sort((a,b)=>b.stargazers_count-a.stargazers_count);
+  if(!items.length){$("trendMsg").innerHTML='<p class="bad">Nenhum repositório em alta nesse filtro agora. Tente outro filtro.</p>';return}
+  $("trendMsg").innerHTML='<p class="ok">Tendências de agora (mais estrelas recentes primeiro). Toque num repositório para ler:</p>';
+  items.forEach(r=>{
+   const b=document.createElement("button");b.type="button";b.className="trend";
+   const t=document.createElement("b");t.textContent="★ "+short(r.stargazers_count)+" · "+r.full_name+(r.language?" · "+r.language:"");
+   const sm=document.createElement("small");sm.textContent=(r.description||"Sem descrição.").slice(0,140);
+   b.append(t,sm);
+   b.onclick=()=>{$("url").value=r.html_url;$("load").click();$("url").scrollIntoView({behavior:"smooth"})};
+   $("trendList").append(b);
+  });
+ }catch(e){
+  $("trendMsg").innerHTML="";const p=document.createElement("p");p.className="bad";
+  p.textContent="Não consegui buscar tendências: "+e.message+".";$("trendMsg").append(p);
+ }finally{$("trendBtn").disabled=false}
+};
+[["YouTube · ferramenta IA GitHub","https://www.youtube.com/results?search_query="+encodeURIComponent("ferramenta IA github")],
+ ["YouTube · red team IA","https://www.youtube.com/results?search_query="+encodeURIComponent("red team IA")],
+ ["YouTube · bug bounty ferramenta","https://www.youtube.com/results?search_query="+encodeURIComponent("bug bounty ferramenta")],
+ ["Instagram · #redteam","https://www.instagram.com/explore/tags/redteam/"],
+ ["Instagram · #bugbounty","https://www.instagram.com/explore/tags/bugbounty/"],
+ ["TikTok · ferramenta IA github","https://www.tiktok.com/search?q="+encodeURIComponent("ferramenta IA github")],
+ ["TikTok · red team IA","https://www.tiktok.com/search?q="+encodeURIComponent("red team IA")]
+].forEach(([label,href])=>{
+ const a=document.createElement("a");a.className="vid";a.textContent=label;a.href=href;a.target="_blank";a.rel="noopener noreferrer";
+ $("vidLinks").append(a);
+});
 $("load").onclick=async()=>{
  const m=$("url").value.match(/github\.com\/([\w.-]+)\/([\w.-]+?)(?:\.git)?(?:[\/?#]|$)/);
  if(!m){$("loadMsg").innerHTML='<p class="bad">Link inválido.</p>';return}
@@ -214,6 +308,32 @@ $("build").onclick=()=>{
  changed();
 };
 
+$("buildAI").onclick=async()=>{
+ const full=$("full").value.trim(),what=$("what").value.trim(),diff=$("diff").value.trim(),req=$("req").value.trim();
+ if(!full||!what||!diff||!req){alert("Preencha o repositório, o que faz, o diferencial e os requisitos.");return}
+ if(!$("pass").value){alert("Ponha a senha do painel.");return}
+ $("buildAI").disabled=true;$("scriptMsg").textContent="Chamando o Nemotron…";
+ try{
+  const r=await fetch("/api/script",{method:"POST",headers:{"Content-Type":"application/json","x-panel-password":$("pass").value},
+   body:JSON.stringify({full,desc:$("desc").value.trim(),stars:$("stars").value.trim(),license:$("license").value.trim(),
+    what,diff,req,handle:$("handle").value.trim(),
+    cmds:$("cmds").value.split("\n").map(s=>s.trim()).filter(Boolean),
+    readme:$("readme").value.slice(0,12000)})});
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(d.error||"erro "+r.status);
+  if(!Array.isArray(d.parts)||d.parts.length!==6)throw new Error("O Nemotron não devolveu 6 partes.");
+  d.parts.forEach((p,i)=>F.forEach(k=>$(`s${i}_${k}`).value=p[k]||""));
+  $("caption").value=d.caption||"";
+  audio.fill(null);
+  $("scriptMsg").innerHTML='<p class="ok">Roteiro do Nemotron pronto. Confira tudo antes de aprovar.</p>';
+  changed();
+ }catch(e){
+  $("scriptMsg").innerHTML="";const p=document.createElement("p");p.className="bad";
+  p.textContent="Não deu: "+e.message+" O roteiro manual não foi apagado.";$("scriptMsg").append(p);
+ }
+ $("buildAI").disabled=false;
+};
+
 /* ---------- checagens ---------- */
 const norm=s=>s.toLowerCase().replace(/[.,!?:;"“”]/g,"").replace(/\s+/g," ").trim();
 function problems(){
@@ -246,6 +366,7 @@ function refresh(){
  $("checks").innerHTML=p.length?"<ul class='bad'></ul>":"<p class='ok'>Checagens automáticas OK. Leia tudo antes de aprovar: título, diferencial e requisitos são conferidos por você.</p>";
  p.forEach(t=>{const li=document.createElement("li");li.textContent=t;$("checks").firstChild.append(li)});
  $("approve").disabled=!!p.length||busy;$("gen").disabled=!approved||busy;
+ ["pubIg","pubYt","pubTt"].forEach(id=>$(id).disabled=!(approved&&lastBlob)||busy);
  $("approve").textContent=approved?"✅ Aprovado":"Aprovo o roteiro, as frases e a legenda";
 }
 function changed(){approved=false;refresh();draw()}
@@ -356,19 +477,22 @@ function frame(t,T){
  const s=scene(i),seg=T.list[i],lt=t-seg.start,p=lt/seg.dur,L=LAYOUT[$("model").value];
  const C=Object.fromEntries(KEYS.map(k=>[k,$(k).value]));
  // fundo em movimento
- X.fillStyle=C.c_bg;X.fillRect(0,0,1080,1920);
+ X.fillStyle=linGrad(0,0,1080,1920);X.fillRect(0,0,1080,1920);
+ X.fillStyle="rgba(0,0,0,.58)";X.fillRect(0,0,1080,1920);
  const g=X.createRadialGradient(540+260*Math.sin(t/6),1300+200*Math.cos(t/7),50,540,1100,1200);
  g.addColorStop(0,C.c_band+"55");g.addColorStop(1,"#00000000");X.fillStyle=g;X.fillRect(0,0,1080,1920);
  X.strokeStyle=C.c_blue+"14";X.lineWidth=2;
  for(let y=(t*18)%90;y<1920;y+=90){X.beginPath();X.moveTo(0,y);X.lineTo(1080,y);X.stroke()}
  // faixa do topo
- box(60,70,960,120,30,C.c_band);
+ box(60,70,960,120,30,linGrad(60,70,1020,190));
  X.textBaseline="middle";X.textAlign="center";X.fillStyle="#fff";
  const head=`${$("brand").value} • ${$("series").value} #${$("num").value}`;
  const hf=fit(head,SANS,42,910,55,1.1);X.font=SANS.replace("#",hf.size);X.fillText(head,540,132);
  drawCard(...L.card,1+.06*p);
  const enter=Math.min(1,lt/.35);X.save();X.globalAlpha=.25+.75*enter;X.translate(0,(1-enter)*30);
- centered(s.title.toUpperCase(),SANS,78,L.title[0],L.title[1],"#fff");
+ X.shadowColor="rgba(0,0,0,.85)";X.shadowBlur=18;
+ centered(s.title.toUpperCase(),SANS,78,L.title[0],L.title[1],linGrad(60,0,1020,0));
+ X.shadowBlur=0;
  centered(s.sub,SANS.replace("700","400"),46,L.sub[0],L.sub[1],C.c_sub);
  X.restore();
  // terminal com digitação
@@ -385,10 +509,10 @@ function frame(t,T){
   if(r===row&&Math.floor(t*2)%2===0){X.fillStyle=C.c_green;X.fillRect(tx+40+X.measureText(str).width,y0+r*lh,f.size*.55,f.size);X.fillStyle="#fff"}
  }
  // rodapé
- box(60,L.foot,960,160,28,"#00000066",C.c_yellow);
+ box(60,L.foot,960,160,28,"rgba(0,0,0,.66)",linGrad(60,L.foot,1020,L.foot+160));
  const ff=fit(s.screen,SANS,46,900,130,1.2);X.fillStyle=C.c_yellow;X.textAlign="center";X.textBaseline="middle";
  ff.lines.forEach((l,n)=>X.fillText(l,540,L.foot+82+(n-(ff.lines.length-1)/2)*ff.size*1.2));
- X.fillStyle=C.c_blue;X.fillRect(0,1910,1080*t/T.total,10);
+ X.fillStyle=linGrad(0,1910,1080,1920);X.fillRect(0,1910,1080*t/T.total,10);
 }
 function draw(){if(busy)return;const T=timing();frame(T.total*$("scrub").value/100,T)}
 
@@ -444,11 +568,33 @@ $("gen").onclick=async()=>{
  busy=true;document.querySelectorAll("input,textarea,select,button").forEach(e=>e.disabled=true);
  try{
   const{blob,notes}=await render(),u=URL.createObjectURL(blob);
+  lastBlob=blob;lastName=`github-seguranca-${$("num").value}.mp4`;
   $("out").src=u;$("out").hidden=false;$("dl").href=u;$("dl").download=`github-seguranca-${$("num").value}.mp4`;$("dl").hidden=false;
   $("genMsg").textContent="Pronto: "+notes;
  }catch(e){$("genMsg").textContent="Falhou: "+e.message}
  busy=false;document.querySelectorAll("input,textarea,select,button").forEach(e=>e.disabled=false);refresh();
 };
+/* ---------- publicar (sem API: legenda + download + upload oficial) ---------- */
+async function publish(nome,url){
+ if(!approved||!lastBlob)return;
+ const caption=$("caption").value;
+ try{await navigator.clipboard.writeText(caption)}catch(e){}
+ const file=new File([lastBlob],lastName||"video.mp4",{type:"video/mp4"});
+ if(navigator.canShare&&navigator.canShare({files:[file]})){
+  try{
+   await navigator.share({files:[file],text:caption,title:caption.split("\n")[0]});
+   $("pubMsg").innerHTML='<p class="ok">Vídeo enviado para o compartilhamento. Confirme o post no '+nome+'.</p>';
+   return;
+  }catch(e){if(e&&e.name==="AbortError")return}
+ }
+ const a=document.createElement("a");a.href=URL.createObjectURL(lastBlob);a.download=lastName||"video.mp4";a.click();
+ setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+ window.open(url,"_blank","noopener");
+ $("pubMsg").innerHTML='<p class="ok">Legenda copiada e vídeo baixado. Na página do '+nome+', envie o vídeo, cole a legenda e confirme o post.</p>';
+}
+$("pubIg").onclick=()=>publish("Instagram","https://www.instagram.com/");
+$("pubYt").onclick=()=>publish("YouTube","https://www.youtube.com/upload");
+$("pubTt").onclick=()=>publish("TikTok","https://www.tiktok.com/upload");
 refresh();draw();
 </script>
 </body>
